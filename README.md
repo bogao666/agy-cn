@@ -18,7 +18,18 @@
 
 ![额度电池](preview-glass.png)
 
+## 效果一览
+
+黑曜液态玻璃全界面（会话区纯黑 + 暗紫蓝流体，输入框彩虹边框已按新版默认关闭）：
+
+![黑曜液态玻璃全界面](assets/obsidian-full.png)
+
+底部输入框与流体挡位条特写（模型选择器右侧 LOW / MED / HIGH / EXTRA 四档）：
+
+![输入框与挡位条](assets/composer-gear.png)
+
 ---
+
 
 ## 组件一：顶部额度电池 + 汉化（agy-cn）
 
