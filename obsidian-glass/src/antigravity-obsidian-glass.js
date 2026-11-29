@@ -5,7 +5,7 @@
  * 1. 固定黄金默认参数（零多余浮窗与调节面板）：磨砂模糊 14px / 黑滤镜 61% / 紫蓝金属流体 14%。
  * 2. 会话背景：#000000 纯黑底谷 + 独立自主流动的低饱和烟熏深蓝 × 暗夜烟紫双流束流体（无背景视差）。
  * 3. 左侧边栏：黑滤镜重磨砂毛玻璃（blur 28px + 纯黑熏黑压暗滤镜，隐约透出底层暗流光，无白高光边）。
- * 4. 底部聊天输入框：纯黑液态玻璃舱 + 极细 1px 视差 / 14s 顺时针循环彩虹边框；模型按钮、下拉菜单、气泡、代码块与滚动条一体化黑曜玻璃。
+ * 4. 底部聊天输入框：纯黑液态玻璃舱 + 右上角极简彩虹光开关（默认关闭；开启后呈现 1px 视差 / 14s 顺时针循环彩虹边框）；模型按钮、下拉菜单、气泡、代码块与滚动条一体化黑曜玻璃。
  * 5. 严格避让流体挡位条（.ag-gear-shifter-host）与静默切档状态（html.ag-gear-stealth-switching），零冲突、零抖动。
  */
 
@@ -15,15 +15,30 @@
   if (window.__ANTIGRAVITY_OBSIDIAN_GLASS_LOADED__) return;
   window.__ANTIGRAVITY_OBSIDIAN_GLASS_LOADED__ = true;
 
+  const PRISM_STORAGE_KEY = 'ag_obsidian_prism_enabled_v1';
+
+  function loadPrismEnabled() {
+    try {
+      return localStorage.getItem(PRISM_STORAGE_KEY) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
   const PRESET = {
     enabled: true,
-    blur: 14,            // 模糊：14px
-    alpha: 0.61,         // 黑滤镜：61%
-    ambient: 0.14,       // 紫蓝金属流体：14%
-    prismComposer: true  // 输入框 1px 视差/顺时针彩虹边框
+    blur: 14,             // 模糊：14px
+    alpha: 0.61,          // 黑滤镜：61%
+    ambient: 0.14,        // 紫蓝金属流体：14%
+    prismComposer: false  // 输入框 1px 视差/顺时针彩虹边框（默认关闭，可通过右上角开关切换）
   };
 
-  let config = { ...PRESET };
+  let config = {
+    ...PRESET,
+    prismComposer: loadPrismEnabled()
+  };
+
+  let prismBtnSeq = 0;
 
   function setAttrIfDiff(el, name, val) {
     if (el && el.getAttribute(name) !== val) {
@@ -284,14 +299,95 @@
         transition: opacity 0.25s ease !important;
       }
 
+      html.ag-obsidian-glass-on.ag-obsidian-no-prism [data-ag-glass-composer="true"] {
+        box-shadow:
+          inset 0 0 0 1px rgba(255, 255, 255, 0.085),
+          0 18px 48px rgba(0, 0, 0, 0.86),
+          0 2px 12px rgba(0, 0, 0, 0.65) !important;
+      }
+
       html.ag-obsidian-glass-on [data-ag-glass-composer="true"]:focus-within {
         box-shadow:
-          inset 0 0 0 1px rgba(255, 255, 255, 0.09),
+          inset 0 0 0 1px rgba(255, 255, 255, 0.115),
           0 20px 56px rgba(0, 0, 0, 0.92) !important;
       }
 
       html.ag-obsidian-glass-on:not(.ag-obsidian-no-prism) [data-ag-glass-composer="true"]:focus-within::before {
         opacity: 1 !important;
+      }
+
+      /* 输入框右上角极简彩虹光开关（默认关闭，仅一个轻巧图标，无任何额外面板） */
+      .ag-prism-toggle-btn {
+        position: absolute !important;
+        top: 9px !important;
+        right: 10px !important;
+        z-index: 6 !important;
+        width: 22px !important;
+        height: 22px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border-radius: 7px !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        background: rgba(255, 255, 255, 0.035) !important;
+        color: rgba(255, 255, 255, 0.44) !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        cursor: pointer !important;
+        outline: none !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(8px) !important;
+        -webkit-backdrop-filter: blur(8px) !important;
+        transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.22s ease, transform 0.15s ease !important;
+        user-select: none !important;
+      }
+
+      .ag-prism-toggle-btn:hover {
+        background: rgba(255, 255, 255, 0.085) !important;
+        border-color: rgba(255, 255, 255, 0.18) !important;
+        color: rgba(255, 255, 255, 0.88) !important;
+      }
+
+      .ag-prism-toggle-btn:active {
+        transform: scale(0.92) !important;
+      }
+
+      .ag-prism-toggle-btn svg {
+        width: 12px !important;
+        height: 12px !important;
+        display: block !important;
+        pointer-events: none !important;
+      }
+
+      .ag-prism-toggle-btn .ag-prism-ico-on {
+        display: none !important;
+      }
+
+      .ag-prism-toggle-btn .ag-prism-ico-off {
+        display: block !important;
+      }
+
+      .ag-prism-toggle-btn.is-on {
+        background: rgba(16, 14, 24, 0.72) !important;
+        border-color: rgba(165, 243, 252, 0.36) !important;
+        box-shadow:
+          0 0 10px rgba(139, 92, 246, 0.26),
+          inset 0 0 6px rgba(103, 232, 249, 0.16) !important;
+      }
+
+      .ag-prism-toggle-btn.is-on:hover {
+        border-color: rgba(196, 181, 253, 0.56) !important;
+        box-shadow:
+          0 0 14px rgba(139, 92, 246, 0.38),
+          inset 0 0 8px rgba(103, 232, 249, 0.24) !important;
+      }
+
+      .ag-prism-toggle-btn.is-on .ag-prism-ico-on {
+        display: block !important;
+      }
+
+      .ag-prism-toggle-btn.is-on .ag-prism-ico-off {
+        display: none !important;
       }
 
       html.ag-obsidian-glass-on [data-ag-glass-composer-inner="true"] {
@@ -658,6 +754,62 @@
     return { active: true };
   }
 
+  function syncPrismToggleButtons() {
+    const isOn = !!config.prismComposer;
+    const btns = document.querySelectorAll('.ag-prism-toggle-btn');
+    for (const btn of btns) {
+      btn.classList.toggle('is-on', isOn);
+      btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+      const label = isOn ? '关闭输入框彩虹光' : '开启输入框彩虹光';
+      btn.setAttribute('title', label);
+      btn.setAttribute('aria-label', label);
+    }
+  }
+
+  function setPrismEnabled(next) {
+    config.prismComposer = !!next;
+    try {
+      localStorage.setItem(PRISM_STORAGE_KEY, config.prismComposer ? '1' : '0');
+    } catch (_) {}
+    applyConfigToDOM();
+    syncPrismToggleButtons();
+  }
+
+  function ensurePrismToggleButton(composer) {
+    if (!composer || composer.querySelector(':scope > .ag-prism-toggle-btn')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ag-prism-toggle-btn';
+    const gradId = `ag-prism-grad-${++prismBtnSeq}`;
+    btn.innerHTML = `
+      <svg class="ag-prism-ico-off" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M8 1.75L9.85 6.15L14.25 8L9.85 9.85L8 14.25L6.15 9.85L1.75 8L6.15 6.15L8 1.75Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+      </svg>
+      <svg class="ag-prism-ico-on" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gradId}" x1="1.5" y1="1.5" x2="14.5" y2="14.5" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#67e8f9"/>
+            <stop offset="38%" stop-color="#a78bfa"/>
+            <stop offset="72%" stop-color="#f472b6"/>
+            <stop offset="100%" stop-color="#fbbf24"/>
+          </linearGradient>
+        </defs>
+        <path d="M8 1.5L9.95 6.05L14.5 8L9.95 9.95L8 14.5L6.05 9.95L1.5 8L6.05 6.05L8 1.5Z" fill="url(#${gradId})" fill-opacity="0.22" stroke="url(#${gradId})" stroke-width="1.35" stroke-linejoin="round"/>
+      </svg>
+    `;
+    btn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setPrismEnabled(!config.prismComposer);
+    });
+    composer.appendChild(btn);
+    syncPrismToggleButtons();
+  }
+
   function applyConfigToDOM() {
     const root = document.documentElement;
     root.classList.toggle('ag-obsidian-glass-on', !!config.enabled);
@@ -783,6 +935,7 @@
         if (window.getComputedStyle(composer).position === 'static') {
           setAttrIfDiff(composer, 'data-ag-glass-rel', 'true');
         }
+        ensurePrismToggleButton(composer);
         // 清理输入框内部挡住玻璃的深色内层包装（避开按钮与流体挡位条）
         let p = editor.parentElement;
         while (p && p !== composer) {
@@ -968,7 +1121,7 @@
       '[data-ag-model-btn="true"], [data-ag-glass-composer="true"] button, [data-ag-expanded-composer="true"] button'
     );
     for (const btn of modelBtns) {
-      if (btn.closest('.ag-gear-shifter-host, [role="menu"], [role="listbox"]')) continue;
+      if (btn.closest('.ag-gear-shifter-host, .ag-prism-toggle-btn, [role="menu"], [role="listbox"]')) continue;
       const text = (btn.textContent || '').trim();
       const isModelBtn =
         btn.getAttribute('data-ag-model-btn') === 'true' ||
@@ -1138,8 +1291,9 @@
     let clickTimer = 0;
     document.addEventListener(
       'click',
-      () => {
+      (e) => {
         if (document.documentElement.classList.contains('ag-gear-stealth-switching')) return;
+        if (e.target && e.target.closest && e.target.closest('.ag-prism-toggle-btn')) return;
         clearTimeout(clickTimer);
         clickTimer = setTimeout(() => {
           tagObsidianGlassSurfaces();
@@ -1160,7 +1314,7 @@
         if (!t) continue;
         if (
           t.closest(
-            '#ag-obsidian-backdrop, .ag-gear-shifter-host, .ag-gear-ctx-menu, [contenteditable="true"], [role="textbox"], textarea, input'
+            '#ag-obsidian-backdrop, .ag-gear-shifter-host, .ag-gear-ctx-menu, .ag-prism-toggle-btn, [contenteditable="true"], [role="textbox"], textarea, input'
           )
         ) {
           continue;
@@ -1192,6 +1346,9 @@
 
   window.AntigravityObsidianGlass = {
     getPreset: () => ({ ...PRESET }),
+    getConfig: () => ({ ...config }),
+    setPrism: setPrismEnabled,
+    togglePrism: () => setPrismEnabled(!config.prismComposer),
     rescan: tagObsidianGlassSurfaces
   };
 })();
