@@ -701,10 +701,10 @@
     function syncSize() {
       const vw = window.innerWidth || 1280;
       const vh = window.innerHeight || 800;
-      // 流体采用低分辨率平滑采样（最高 560x360）+ GPU 双线性放大，极度丝滑且几乎零显卡占用
-      const scale = Math.min(0.42, 560 / Math.max(vw, 1), 360 / Math.max(vh, 1));
-      const cw = Math.max(160, Math.round(vw * scale));
-      const ch = Math.max(100, Math.round(vh * scale));
+      // 低频柔和流体采用 384x240 平滑采样 + GPU 双线性放大（视觉与 560x360 完全无差别，片元开销减半）
+      const scale = Math.min(0.30, 384 / Math.max(vw, 1), 240 / Math.max(vh, 1));
+      const cw = Math.max(144, Math.round(vw * scale));
+      const ch = Math.max(90, Math.round(vh * scale));
       if (cw !== lastW || ch !== lastH) {
         canvas.width = cw;
         canvas.height = ch;
@@ -714,44 +714,126 @@
       }
     }
 
+    syncSize();
+
+    // 绑定固定顶点属性，无需每帧重复绑定
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.enableVertexAttribArray(locPos);
+    gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
+
     const startTime = performance.now();
     let clearedBlack = false;
+    let frameTimer = 0;
+    let rafId = 0;
+    let isFocused = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
+    let alive = true;
+
+    function cancelPending() {
+      if (frameTimer) {
+        clearTimeout(frameTimer);
+        frameTimer = 0;
+      }
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function cleanup() {
+      if (!alive) return;
+      alive = false;
+      cancelPending();
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisChange);
+    }
+
+    function scheduleNext(immediate) {
+      if (!alive || !canvas.isConnected) {
+        cleanup();
+        return;
+      }
+      cancelPending();
+      if (document.hidden || !config.enabled) return;
+      // 高刷屏无损限帧：前台 24fps（41ms），失焦 6fps（166ms），彻底避免 240/255Hz 满帧重算多层 backdrop-filter
+      const delayMs = immediate ? 0 : isFocused ? 41 : 166;
+      if (delayMs === 0) {
+        rafId = requestAnimationFrame(render);
+      } else {
+        frameTimer = setTimeout(() => {
+          frameTimer = 0;
+          if (!alive || document.hidden || !config.enabled) return;
+          rafId = requestAnimationFrame(render);
+        }, delayMs);
+      }
+    }
 
     function render(now) {
-      if (!canvas.isConnected) return;
-      if (!document.hidden && config.enabled) {
-        syncSize();
-        const intensity = Number(config.ambient) || 0;
-        if (intensity <= 0.004) {
-          if (!clearedBlack) {
-            gl.clearColor(0, 0, 0, 1);
-            gl.clear(gl.COLOR_BUFFER_BIT);
-            clearedBlack = true;
-          }
-        } else {
-          clearedBlack = false;
-
-          gl.useProgram(prog);
-          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-          gl.enableVertexAttribArray(locPos);
-          gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
-
-          gl.uniform2f(locRes, lastW, lastH);
-          gl.uniform1f(locTime, (now - startTime) * 0.001);
-          gl.uniform1f(locIntensity, intensity);
-          gl.drawArrays(gl.TRIANGLES, 0, 6);
-        }
+      rafId = 0;
+      if (!alive || !canvas.isConnected) {
+        cleanup();
+        return;
       }
-      requestAnimationFrame(render);
+      if (document.hidden || !config.enabled) return;
+
+      const intensity = Number(config.ambient) || 0;
+      if (intensity <= 0.004) {
+        if (!clearedBlack) {
+          gl.clearColor(0, 0, 0, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          clearedBlack = true;
+        }
+        return;
+      }
+
+      clearedBlack = false;
+      gl.useProgram(prog);
+      gl.uniform2f(locRes, lastW, lastH);
+      gl.uniform1f(locTime, (now - startTime) * 0.001);
+      gl.uniform1f(locIntensity, intensity);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+      scheduleNext(false);
     }
+
+    function onResize() {
+      if (!alive || !canvas.isConnected) return cleanup();
+      syncSize();
+      scheduleNext(true);
+    }
+
+    function onFocus() {
+      isFocused = true;
+      scheduleNext(true);
+    }
+
+    function onBlur() {
+      isFocused = false;
+    }
+
+    function onVisChange() {
+      if (!document.hidden && config.enabled) {
+        scheduleNext(true);
+      } else {
+        cancelPending();
+      }
+    }
+
+    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('focus', onFocus, { passive: true });
+    window.addEventListener('blur', onBlur, { passive: true });
+    document.addEventListener('visibilitychange', onVisChange, { passive: true });
 
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
+      cleanup();
       host.classList.add('is-css-fallback');
     });
 
-    requestAnimationFrame(render);
-    return { active: true };
+    scheduleNext(true);
+    return { active: true, wake: () => scheduleNext(true) };
   }
 
   function syncPrismToggleButtons() {
@@ -766,6 +848,8 @@
     }
   }
 
+  let wakePrismLoop = () => {};
+
   function setPrismEnabled(next) {
     config.prismComposer = !!next;
     try {
@@ -773,6 +857,9 @@
     } catch (_) {}
     applyConfigToDOM();
     syncPrismToggleButtons();
+    if (config.prismComposer) {
+      wakePrismLoop();
+    }
   }
 
   function ensurePrismToggleButton(composer) {
@@ -1175,14 +1262,79 @@
     let cachedRect = null;
     let cachedEl = null;
     let lastRectAt = 0;
+    let prismTimer = 0;
+    let prismRaf = 0;
+    let isFocused = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
+
+    function cancelPrismPending() {
+      if (prismTimer) {
+        clearTimeout(prismTimer);
+        prismTimer = 0;
+      }
+      if (prismRaf) {
+        cancelAnimationFrame(prismRaf);
+        prismRaf = 0;
+      }
+    }
+
+    function schedulePrism(immediate, activePointer) {
+      cancelPrismPending();
+      // 彩虹光默认关闭时完全零定时器、零 rAF、0% 占用！
+      if (!config.enabled || !config.prismComposer || document.hidden) return;
+      const delayMs = immediate ? 0 : !isFocused ? 125 : activePointer ? 22 : 42;
+      if (delayMs === 0) {
+        prismRaf = requestAnimationFrame(tick);
+      } else {
+        prismTimer = setTimeout(() => {
+          prismTimer = 0;
+          if (!config.enabled || !config.prismComposer || document.hidden) return;
+          prismRaf = requestAnimationFrame(tick);
+        }, delayMs);
+      }
+    }
+
+    wakePrismLoop = () => {
+      lastTickAt = performance.now();
+      schedulePrism(true, false);
+    };
 
     window.addEventListener(
       'pointermove',
       (e) => {
+        if (!config.prismComposer) return;
         pointerX = e.clientX;
         pointerY = e.clientY;
         hasPointer = true;
         lastMoveAt = performance.now();
+      },
+      { passive: true }
+    );
+
+    window.addEventListener(
+      'focus',
+      () => {
+        isFocused = true;
+        if (config.prismComposer) wakePrismLoop();
+      },
+      { passive: true }
+    );
+
+    window.addEventListener(
+      'blur',
+      () => {
+        isFocused = false;
+      },
+      { passive: true }
+    );
+
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (!document.hidden && config.prismComposer) {
+          wakePrismLoop();
+        } else {
+          cancelPrismPending();
+        }
       },
       { passive: true }
     );
@@ -1192,88 +1344,94 @@
     }
 
     function tick(now) {
-      const dt = Math.min(0.08, Math.max(0, (now - lastTickAt) / 1000));
+      prismRaf = 0;
+      if (!config.enabled || !config.prismComposer || document.hidden) return;
+
+      const dt = Math.min(0.12, Math.max(0, (now - lastTickAt) / 1000));
       lastTickAt = now;
 
-      if (config.enabled && config.prismComposer && !document.hidden) {
-        if (!cachedEl || !cachedEl.isConnected || now - lastRectAt > 180) {
-          cachedEl = document.querySelector('[data-ag-glass-composer="true"]');
-          cachedRect = cachedEl ? cachedEl.getBoundingClientRect() : null;
-          lastRectAt = now;
-        }
-
-        if (cachedEl && cachedRect && cachedRect.width > 40 && cachedRect.height > 20) {
-          let targetPx;
-          let targetPy;
-          let targetAngle;
-          let targetBoost;
-
-          const activePointer = hasPointer && now - lastMoveAt < 1800;
-          if (activePointer) {
-            wasIdle = false;
-            const cx = cachedRect.left + cachedRect.width * 0.5;
-            const cy = cachedRect.top + cachedRect.height * 0.5;
-            const dx = pointerX - cx;
-            const dy = pointerY - cy;
-            const rawPx = ((pointerX - cachedRect.left) / cachedRect.width) * 100;
-            const rawPy = ((pointerY - cachedRect.top) / cachedRect.height) * 100;
-            targetPx = clamp(rawPx, -14, 114);
-            targetPy = clamp(rawPy, -45, 145);
-
-            // 视差色散角 = 光标方位角 + 视角位移视差偏移
-            const baseDeg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
-            const parallaxShift = clamp(dx / cachedRect.width, -1.5, 1.5) * 52 - clamp(dy / 280, -1.5, 1.5) * 30;
-            targetAngle = baseDeg + parallaxShift;
-
-            const dist = Math.hypot(
-              Math.max(0, Math.abs(dx) - cachedRect.width * 0.5),
-              Math.max(0, Math.abs(dy) - cachedRect.height * 0.5)
-            );
-            targetBoost = clamp(1.0 - dist / 520, 0.78, 1.0);
-          } else {
-            // 鼠标静置：从当前停靠角度无缝接管，匀速顺时针循环（上→右→下→左）
-            if (!wasIdle) {
-              orbitTheta = ((curAngle - 90) * Math.PI) / 180;
-              wasIdle = true;
-            }
-            orbitTheta = (orbitTheta + dt * ORBIT_RAD_PER_SEC) % (Math.PI * 2);
-            targetPx = 50 + Math.cos(orbitTheta) * 56;
-            targetPy = 50 + Math.sin(orbitTheta) * 62;
-            targetAngle = ((orbitTheta * 180) / Math.PI + 90 + 360) % 360;
-            targetBoost = 0.84;
-          }
-
-          // 角度按最短圆弧插值，防止跨 360° 闪烁
-          const deltaAngle = ((targetAngle - curAngle + 540) % 360) - 180;
-          const lerpFactor = activePointer ? 0.12 : 0.08;
-          curAngle = (curAngle + deltaAngle * lerpFactor + 360) % 360;
-          curPx += (targetPx - curPx) * lerpFactor;
-          curPy += (targetPy - curPy) * lerpFactor;
-          curBoost += (targetBoost - curBoost) * 0.08;
-
-          // 双平面视差错位：次级内折光移动幅度为外框的 0.62x
-          const px2 = 50 + (curPx - 50) * 0.62;
-          const py2 = 50 + (curPy - 50) * 0.52;
-          const cxGrad = 50 + (curPx - 50) * 0.55;
-          const cyGrad = 50 + (curPy - 50) * 0.42;
-
-          const s = cachedEl.style;
-          s.setProperty('--ag-prism-x', `${curPx.toFixed(1)}%`);
-          s.setProperty('--ag-prism-y', `${curPy.toFixed(1)}%`);
-          s.setProperty('--ag-prism-cx', `${cxGrad.toFixed(1)}%`);
-          s.setProperty('--ag-prism-cy', `${cyGrad.toFixed(1)}%`);
-          s.setProperty('--ag-prism-x2', `${px2.toFixed(1)}%`);
-          s.setProperty('--ag-prism-y2', `${py2.toFixed(1)}%`);
-          s.setProperty('--ag-prism-opp-x', `${(100 - curPx).toFixed(1)}%`);
-          s.setProperty('--ag-prism-opp-y', `${(100 - curPy).toFixed(1)}%`);
-          s.setProperty('--ag-prism-angle', `${curAngle.toFixed(1)}deg`);
-          s.setProperty('--ag-prism-boost', curBoost.toFixed(3));
-        }
+      let activePointer = false;
+      if (!cachedEl || !cachedEl.isConnected || now - lastRectAt > 360) {
+        cachedEl = document.querySelector('[data-ag-glass-composer="true"]');
+        cachedRect = cachedEl ? cachedEl.getBoundingClientRect() : null;
+        lastRectAt = now;
       }
-      requestAnimationFrame(tick);
+
+      if (cachedEl && cachedRect && cachedRect.width > 40 && cachedRect.height > 20) {
+        let targetPx;
+        let targetPy;
+        let targetAngle;
+        let targetBoost;
+
+        activePointer = hasPointer && now - lastMoveAt < 1800;
+        if (activePointer) {
+          wasIdle = false;
+          const cx = cachedRect.left + cachedRect.width * 0.5;
+          const cy = cachedRect.top + cachedRect.height * 0.5;
+          const dx = pointerX - cx;
+          const dy = pointerY - cy;
+          const rawPx = ((pointerX - cachedRect.left) / cachedRect.width) * 100;
+          const rawPy = ((pointerY - cachedRect.top) / cachedRect.height) * 100;
+          targetPx = clamp(rawPx, -14, 114);
+          targetPy = clamp(rawPy, -45, 145);
+
+          // 视差色散角 = 光标方位角 + 视角位移视差偏移
+          const baseDeg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+          const parallaxShift = clamp(dx / cachedRect.width, -1.5, 1.5) * 52 - clamp(dy / 280, -1.5, 1.5) * 30;
+          targetAngle = baseDeg + parallaxShift;
+
+          const dist = Math.hypot(
+            Math.max(0, Math.abs(dx) - cachedRect.width * 0.5),
+            Math.max(0, Math.abs(dy) - cachedRect.height * 0.5)
+          );
+          targetBoost = clamp(1.0 - dist / 520, 0.78, 1.0);
+        } else {
+          // 鼠标静置：从当前停靠角度无缝接管，匀速顺时针循环（上→右→下→左）
+          if (!wasIdle) {
+            orbitTheta = ((curAngle - 90) * Math.PI) / 180;
+            wasIdle = true;
+          }
+          orbitTheta = (orbitTheta + dt * ORBIT_RAD_PER_SEC) % (Math.PI * 2);
+          targetPx = 50 + Math.cos(orbitTheta) * 56;
+          targetPy = 50 + Math.sin(orbitTheta) * 62;
+          targetAngle = ((orbitTheta * 180) / Math.PI + 90 + 360) % 360;
+          targetBoost = 0.84;
+        }
+
+        // 按 dt 归一化阻尼插值，在不同帧率下顺滑手感完全一致
+        const deltaAngle = ((targetAngle - curAngle + 540) % 360) - 180;
+        const rate = activePointer ? 9.5 : 5.5;
+        const lerpFactor = 1 - Math.exp(-rate * dt);
+        curAngle = (curAngle + deltaAngle * lerpFactor + 360) % 360;
+        curPx += (targetPx - curPx) * lerpFactor;
+        curPy += (targetPy - curPy) * lerpFactor;
+        curBoost += (targetBoost - curBoost) * lerpFactor;
+
+        // 双平面视差错位：次级内折光移动幅度为外框的 0.62x
+        const px2 = 50 + (curPx - 50) * 0.62;
+        const py2 = 50 + (curPy - 50) * 0.52;
+        const cxGrad = 50 + (curPx - 50) * 0.55;
+        const cyGrad = 50 + (curPy - 50) * 0.42;
+
+        const s = cachedEl.style;
+        s.setProperty('--ag-prism-x', `${curPx.toFixed(1)}%`);
+        s.setProperty('--ag-prism-y', `${curPy.toFixed(1)}%`);
+        s.setProperty('--ag-prism-cx', `${cxGrad.toFixed(1)}%`);
+        s.setProperty('--ag-prism-cy', `${cyGrad.toFixed(1)}%`);
+        s.setProperty('--ag-prism-x2', `${px2.toFixed(1)}%`);
+        s.setProperty('--ag-prism-y2', `${py2.toFixed(1)}%`);
+        s.setProperty('--ag-prism-opp-x', `${(100 - curPx).toFixed(1)}%`);
+        s.setProperty('--ag-prism-opp-y', `${(100 - curPy).toFixed(1)}%`);
+        s.setProperty('--ag-prism-angle', `${curAngle.toFixed(1)}deg`);
+        s.setProperty('--ag-prism-boost', curBoost.toFixed(3));
+      }
+
+      schedulePrism(false, activePointer);
     }
 
-    requestAnimationFrame(tick);
+    if (config.prismComposer) {
+      wakePrismLoop();
+    }
   }
 
   function boot() {
@@ -1303,9 +1461,9 @@
       { passive: true }
     );
 
-    let scheduled = false;
+    let scanTimer = 0;
     const observer = new MutationObserver((mutations) => {
-      if (!config.enabled || scheduled) return;
+      if (!config.enabled || scanTimer) return;
       if (document.documentElement.classList.contains('ag-gear-stealth-switching')) return;
 
       let relevant = false;
@@ -1324,12 +1482,13 @@
       }
       if (!relevant) return;
 
-      scheduled = true;
-      requestAnimationFrame(() => {
-        scheduled = false;
+      // 节流至 280ms 扫描一次，避免 AI 流式输出吐字时每帧重扫全树
+      scanTimer = setTimeout(() => {
+        scanTimer = 0;
+        if (!config.enabled || document.hidden) return;
         ensureBackdrop();
         tagObsidianGlassSurfaces();
-      });
+      }, 280);
     });
 
     observer.observe(document.documentElement || document.body, {

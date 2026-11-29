@@ -1015,7 +1015,10 @@
       this.gl = canvas.getContext('webgl2', {
         alpha: true,
         premultipliedAlpha: true,
-        antialias: true
+        antialias: false,
+        depth: false,
+        stencil: false,
+        powerPreference: 'low-power'
       });
 
       this.resize();
@@ -1026,8 +1029,90 @@
       }
 
       this.running = true;
+      this.hasMounted = false;
+      this.createdAt = performance.now();
+      this.frameTimer = 0;
+      this.rafId = 0;
+      this.isFocused = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
       this.loop = this.loop.bind(this);
-      requestAnimationFrame(this.loop);
+      this.onVisChange = this.onVisChange.bind(this);
+      this.onFocus = this.onFocus.bind(this);
+      this.onBlur = this.onBlur.bind(this);
+
+      document.addEventListener('visibilitychange', this.onVisChange, { passive: true });
+      window.addEventListener('focus', this.onFocus, { passive: true });
+      window.addEventListener('blur', this.onBlur, { passive: true });
+
+      this.scheduleNext(true);
+    }
+
+    isDisconnectedPermanently() {
+      if (this.canvas.isConnected) {
+        this.hasMounted = true;
+        return false;
+      }
+      return this.hasMounted || performance.now() - this.createdAt > 3000;
+    }
+
+    cancelPending() {
+      if (this.frameTimer) {
+        clearTimeout(this.frameTimer);
+        this.frameTimer = 0;
+      }
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = 0;
+      }
+    }
+
+    onVisChange() {
+      if (!this.running) return;
+      if (!document.hidden) {
+        this.lastTs = performance.now();
+        this.scheduleNext(true);
+      } else {
+        this.cancelPending();
+      }
+    }
+
+    onFocus() {
+      this.isFocused = true;
+      if (this.running && !document.hidden) {
+        this.lastTs = performance.now();
+        this.scheduleNext(true);
+      }
+    }
+
+    onBlur() {
+      this.isFocused = false;
+    }
+
+    wake() {
+      if (!this.running || document.hidden) return;
+      this.scheduleNext(true);
+    }
+
+    scheduleNext(immediate) {
+      if (!this.running) return;
+      if (this.isDisconnectedPermanently()) {
+        this.destroy();
+        return;
+      }
+      this.cancelPending();
+      if (document.hidden) return;
+      const state = this.getState();
+      const isInteractive = state.dragging || Math.abs(state.velocity || 0) > 0.005 || (state.ignite || 0) > 0.05;
+      // 自适应无损限帧：交互/爆闪 60fps，静置前台 30fps，失焦 8fps，最小化 0fps
+      const delayMs = immediate ? 0 : !this.isFocused ? 125 : isInteractive ? 15 : 32;
+      if (delayMs === 0) {
+        this.rafId = requestAnimationFrame(this.loop);
+      } else {
+        this.frameTimer = setTimeout(() => {
+          this.frameTimer = 0;
+          if (!this.running || document.hidden) return;
+          this.rafId = requestAnimationFrame(this.loop);
+        }, delayMs);
+      }
     }
 
     resize() {
@@ -1106,8 +1191,13 @@
     }
 
     loop(now) {
-      if (!this.running) return;
-      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) * 0.001));
+      this.rafId = 0;
+      if (!this.running || this.isDisconnectedPermanently()) {
+        this.destroy();
+        return;
+      }
+      if (document.hidden) return;
+      const dt = Math.min(0.08, Math.max(0.001, (now - this.lastTs) * 0.001));
       this.lastTs = now;
       this.time += dt;
       const state = this.getState();
@@ -1116,7 +1206,7 @@
       const flowSpeed = 0.55 + Math.pow(pos, 1.15) * 0.65;
       this.flowPhase += dt * flowSpeed;
       this.render(flowSpeed);
-      requestAnimationFrame(this.loop);
+      this.scheduleNext(false);
     }
 
     render(flowSpeed = 0.8) {
@@ -1240,6 +1330,10 @@
 
     destroy() {
       this.running = false;
+      this.cancelPending();
+      document.removeEventListener('visibilitychange', this.onVisChange);
+      window.removeEventListener('focus', this.onFocus);
+      window.removeEventListener('blur', this.onBlur);
     }
   }
 
@@ -2370,8 +2464,19 @@
     const SUBSTEP = 0.006;
     let lastPhysTs = performance.now();
     let accum = 0;
+    let physRaf = 0;
+
+    function wakePhysics() {
+      if (physRaf || !host.isConnected) return;
+      lastPhysTs = performance.now();
+      accum = 0;
+      physRaf = requestAnimationFrame(animatePhysics);
+      if (typeof engine.wake === 'function') engine.wake();
+    }
 
     function animatePhysics(now) {
+      physRaf = 0;
+      if (!host.isConnected) return;
       const dt = Math.min(0.06, Math.max(0.001, (now - lastPhysTs) * 0.001));
       lastPhysTs = now;
 
@@ -2381,7 +2486,9 @@
         state.ignite = Math.max(0.0, state.ignite - dt / 0.85);
       }
 
+      let posMoved = false;
       if (!state.dragging) {
+        const prevPos = state.pos;
         accum += dt;
         while (accum >= SUBSTEP) {
           const force = -STIFFNESS * (state.pos - state.targetPos) - DAMPING * state.velocity;
@@ -2393,11 +2500,23 @@
           state.pos = state.targetPos;
           state.velocity = 0;
         }
-        updateUI(state.targetIndex, state.pos);
+        posMoved = Math.abs(state.pos - prevPos) > 0.00005;
+        if (posMoved || state.pos === state.targetPos) {
+          updateUI(state.targetIndex, state.pos);
+        }
       }
-      requestAnimationFrame(animatePhysics);
+
+      // 静止归位且爆闪衰减完毕后彻底休眠（0% CPU、零空刷 DOM），仅在下次交互时唤醒
+      const stillActive =
+        state.dragging ||
+        Math.abs(state.targetPos - state.pos) >= 0.0005 ||
+        Math.abs(state.velocity) >= 0.002 ||
+        state.ignite > 0.001;
+
+      if (stillActive) {
+        physRaf = requestAnimationFrame(animatePhysics);
+      }
     }
-    requestAnimationFrame(animatePhysics);
 
     function selectGearByIndex(newIndex, triggerSync = true, forceSync = false) {
       const clamped = Math.max(0, Math.min(GEARS.length - 1, newIndex));
@@ -2407,6 +2526,7 @@
       activeIndex = clamped;
       state.ignite = 1.0;
       updateUI(clamped, state.pos);
+      wakePhysics();
       if ((changed || forceSync) && triggerSync) {
         syncAntigravityGear(GEARS[clamped], boundModelBtn, (res) => {
           // 若真实打开了下拉菜单但当前模型确实不支持该档位，则回弹到真实档位，避免“假切档”
@@ -2455,6 +2575,7 @@
       const nearestIdx = Math.round(norm * 3);
       state.targetIndex = nearestIdx;
       updateUI(nearestIdx, state.pos);
+      wakePhysics();
     });
 
     capsule.addEventListener('pointermove', (e) => {
@@ -2471,6 +2592,7 @@
         state.ignite = 1.0;
       }
       updateUI(nearestIdx, state.pos);
+      wakePhysics();
     });
 
     const endDrag = (e) => {
@@ -2642,9 +2764,9 @@
 
   function boot() {
     findAndMountGearShifter();
-    let scheduled = false;
+    let scanTimer = 0;
     const observer = new MutationObserver((mutations) => {
-      if (stealthSwitchActive || scheduled) return;
+      if (stealthSwitchActive || scanTimer) return;
       // 若本次变动全部发生在已打开的下拉菜单或插件自身内部，直接忽略，彻底杜绝悬停菜单时的无谓扫描与抖动
       let relevant = false;
       for (const m of mutations) {
@@ -2652,7 +2774,7 @@
         if (!t) continue;
         if (
           t.closest(
-            '.ag-gear-shifter-host, .ag-gear-ctx-menu, [contenteditable="true"], [role="textbox"], textarea, input, [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], [data-floating-ui-portal]'
+            '.ag-gear-shifter-host, .ag-gear-ctx-menu, .ag-prism-toggle-btn, [contenteditable="true"], [role="textbox"], textarea, input, [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], [data-floating-ui-portal]'
           )
         ) {
           continue;
@@ -2662,11 +2784,13 @@
       }
       if (!relevant) return;
 
-      scheduled = true;
-      requestAnimationFrame(() => {
-        scheduled = false;
-        findAndMountGearShifter();
-      });
+      // 节流至 240ms，杜绝流式回复吐字期间每帧全树扫描
+      scanTimer = setTimeout(() => {
+        scanTimer = 0;
+        if (!stealthSwitchActive && !document.hidden) {
+          findAndMountGearShifter();
+        }
+      }, 240);
     });
     observer.observe(document.documentElement || document.body, {
       childList: true,
