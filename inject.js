@@ -671,10 +671,10 @@
 
   /* ============================ 3. 额度小组件 ============================ */
   const VENDORS = [
-    { id: 'claude', name: 'Claude', color: '#FF8A3D', agg: 'min' },
-    { id: 'gemini', name: 'Gemini', color: '#A98BFF', agg: 'max' },
+    { id: 'claude', name: 'Claude', color: '#FFB083', agg: 'min' },
+    { id: 'gemini', name: 'Gemini', color: '#CDB4FF', agg: 'max' },
     // Gemini 4 Argon 有独立周额度，单独一块电池
-    { id: 'argon', name: '4Argon', color: '#4A9EFF', agg: 'min' },
+    { id: 'argon', name: '4Argon', color: '#A8C8FF', agg: 'min' },
   ];
 
   // 归类同时看 id 和显示名；argon 优先级最高，避免 Orchestrator (Argon) 这类
@@ -915,7 +915,7 @@
     const inElectron = !!(window.electronNative || navigator.userAgent.includes('Electron'));
     root.style.position = 'fixed';
     root.style.top = '5px';
-    root.style.right = inElectron ? '146px' : '12px';
+    root.style.right = inElectron ? '184px' : '12px';
     document.body.appendChild(root);
     root.addEventListener('click', (e) => {
       if (e.target.closest('.agyq-tip')) return;
@@ -936,6 +936,10 @@
     }
     startI18n();
     fetchStatus();
+    // 刚启动时语言服务器的额度快照可能还是上一会话的缓存，短时间内多刷几次，
+    // 避免标题栏先显示旧数值、要点一下才更新。
+    setTimeout(fetchStatus, 4000);
+    setTimeout(fetchStatus, 12000);
     setInterval(fetchStatus, 60000);
 
     // 页面重新渲染把组件顶掉时自动补回
