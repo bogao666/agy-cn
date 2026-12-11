@@ -1,15 +1,15 @@
 # Antigravity 反重力增强套件
 
-[![Version](https://img.shields.io/badge/version-v1.8-4A9EFF)](../../releases)
+[![Version](https://img.shields.io/badge/version-v1.8.5-4A9EFF)](../../releases)
 [![Platform](https://img.shields.io/badge/platform-Windows-blue)](#安装)
-[![Antigravity](https://img.shields.io/badge/Antigravity-v2.37.0-A98BFF)](https://antigravity.google)
+[![Antigravity](https://img.shields.io/badge/Antigravity-v2.39.0-A98BFF)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 给 **Google Antigravity 桌面版** 做界面增强。一个仓库，三个可独立使用、彼此共生的组件：
 
 | 组件 | 作用 | 当前版本 |
 | --- | --- | --- |
-| **① 顶部额度电池 + 汉化** | 标题栏实时显示 Claude / Gemini 剩余额度，界面整体汉化 | v1.6.1 |
+| **① 顶部额度电池 + 汉化** | 标题栏实时显示 Claude / Gemini 剩余额度，界面整体汉化 | v1.6.4 |
 | **② 流体挡位插件** | 模型选择器右侧的 WebGL2 粒子流体四档调节器 | v1.7.3 |
 | **③ 黑曜液态玻璃** | 纯黑黑曜 + 暗紫蓝流体的全界面视觉美化 | 1.0.0 |
 
@@ -100,7 +100,7 @@ restore.bat   # 或 python install.py --restore
 
 ## 兼容性
 
-- 适配 Windows 桌面版 Antigravity **v2.37.0**（2.36 / 2.35 / 2.33 / 2.25 / 2.24 也验证过）。
+- 适配 Windows 桌面版 Antigravity **v2.39.0**（2.37 / 2.36 / 2.35 / 2.33 也验证过）。
 - 应用自动更新或重装会覆盖 `app.asar`，补丁都会失效 —— 按上面的顺序重装即可。
 - 三个组件只改客户端 `app.asar`，不碰对话记录、工作区和 Google 账号数据。
 

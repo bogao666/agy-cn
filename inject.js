@@ -212,6 +212,91 @@
     'Clear': '清空',
     'Clear all': '全部清空',
 
+    // ===== 2.37 补充（模型选择器相关不翻译） =====
+    'Enable telemetry': '启用使用数据统计',
+    'Marketing emails': '营销邮件',
+    'Your plan:': '当前套餐：',
+    'Upgrade to AI Ultra': '升级到 AI Ultra',
+    'Interface Layout': '界面布局',
+    'Knowledge Work': '知识工作',
+    'Simplified interface for research, writing, and everyday tasks.': '面向研究、写作和日常任务的精简界面。',
+    'Software Engineering': '软件工程',
+    'Full interface for coding, developer tools, and managing agents.': '面向编码、开发者工具与智能体管理的完整界面。',
+    'Configure global allowed and denied resource permissions.': '配置全局资源访问允许与禁止规则。',
+    'Permission preset': '权限预设',
+    'Tool permissions': '工具权限',
+    'Network access rules': '网络访问规则',
+    'Input Box': '输入框',
+    'Queued messages': '排队消息',
+    'Send message': '发送消息',
+    'Choose which key sends a message in the chat composer.': '选择用哪个键在对话输入框中发送消息。',
+    'The voice used in Voice mode. Powered by Gemini Live.': '语音模式使用的声音，由 Gemini Live 提供。',
+    "How loud Antigravity's voice is.": 'Antigravity 语音的音量。',
+    'Conversation steps': '对话步骤',
+    'Font size': '字号',
+    'Enable notifications for agent': '启用智能体通知',
+    'Enable sounds for agent': '启用智能体提示音',
+    'Configure built-in browser, link opening, and browser subagent preferences.': '配置内置浏览器、链接打开方式与浏览器子智能体偏好。',
+    'Browser actuation rules': '浏览器操作规则',
+    'Configure allowed and denied URLs for the browser subagent (invoked with /browser). Requires':
+      '配置浏览器子智能体（用 /browser 调用）允许与禁止的网址。需要',
+    'Prevent sleep': '防止休眠',
+    'Keep in menu bar': '保留在菜单栏',
+    'Notification settings': '通知设置',
+    'Close Tab': '关闭标签页',
+
+    'Enable AI credit overages': '启用 AI 额度超额使用',
+    'Available AI credits:': '可用 AI 额度：',
+    'Mcp Tools': 'MCP 工具',
+    'Build With Google plugins': 'Build With Google 插件',
+    'Browser JavaScript execution policy': '浏览器 JavaScript 执行策略',
+    'Search shortcuts': '搜索快捷键',
+    'Voice Mode': '语音模式',
+    'Voice engine': '语音引擎',
+    'Whatever the voice-engine-addr flag serves you.': '由 voice-engine-addr 启动参数指定的语音服务。',
+    'Refresh quota and credits data': '刷新额度与积分数据',
+    'Typeahead menu': '联想输入菜单',
+    'Add context': '添加上下文',
+    'Record voice memo': '录制语音备忘录',
+    'Start Voice mode': '开启语音模式',
+    'Agent permissions preset selector, current:': '智能体权限预设选择器，当前：',
+    'Reopen Closed Tab': '重新打开关闭的标签页',
+    'Submit Prompt (Alternate to Enter)': '提交提问（Enter 之外的快捷键）',
+    'Enter always submits. This adds a second shortcut.': 'Enter 始终用于提交，这里再增加一个快捷键。',
+    'Mute Voice Mic': '语音静音',
+    'Mute Voice Speaker': '语音扬声器静音',
+    'Side Question Selection': '附带问题选中内容',
+    'Split Conversation Horizontally': '水平拆分对话',
+    'Split Conversation Vertically': '垂直拆分对话',
+    'Toggle Maximize Side Panel': '切换侧边面板最大化',
+    'Block all browser JavaScript execution.': '禁止浏览器执行任何 JavaScript。',
+    'Prompt for approval before running browser scripts.': '运行浏览器脚本前请求批准。',
+    'Always Proceed': '始终允许',
+    'Allow full browser script execution without prompting.': '不提示，允许执行全部浏览器脚本。',
+    'Every command requires approval.': '每条命令都需要批准。',
+    'Ask before sensitive operations.': '敏感操作前询问。',
+    'Automatically decide if commands run.': '自动决定是否执行命令。',
+    'Run all commands without restrictions.': '不受限制地运行所有命令。',
+    'Sidebar': '侧边栏',
+    'Announcements and tips': '公告与提示',
+    'Message input': '消息输入框',
+    'Search settings': '搜索设置',
+    'Settings search results': '设置搜索结果',
+    'Queue until after the current turn.': '排队到当前回合结束后发送。',
+    'Interrupt the agent and send immediately.': '打断智能体并立即发送。',
+    'Press Enter to send, Shift+Enter for a new line.': '按 Enter 发送，Shift+Enter 换行。',
+    'Press Ctrl+Enter to send, Enter for a new line.': '按 Ctrl+Enter 发送，Enter 换行。',
+    'Voice volume': '语音音量',
+    'Background color picker': '背景颜色选择器',
+    'Foreground color picker': '前景颜色选择器',
+    'Accent color picker': '强调色选择器',
+    'Chime volume': '提示音音量',
+    'Copy path': '复制路径',
+    'Describe the bug you encountered...': '描述你遇到的问题……',
+    'Please list the steps to reproduce the issue': '请列出复现问题的步骤',
+    'Search shortcuts...': '搜索快捷键……',
+    'Close Tab': '关闭标签页',
+
     // ===== 2.33 新增文案 / 未覆盖按钮 =====
     'Give Feedback': '提供反馈',
     'Voice mode': '语音模式',
@@ -540,6 +625,16 @@
     [/^You have hit your weekly limit, it refreshes in (.+)\. If on a supported paid plan, you can use AI credits in the interim or upgrade to a higher tier\.$/, '本周额度已用完，将在 $1后恢复。若你使用的是受支持的付费套餐，可在此期间使用 AI 额度，或升级到更高档位。'],
     [/^You have hit your weekly limit, the 5-hour limit does not currently apply\. Your weekly limit will fully refresh in (.+)\.$/, '本周额度已用完，5 小时额度当前不适用。本周额度将在 $1后完全恢复。'],
     [/^(.+) Weekly Limit$/, '$1 周额度'],
+    [/^Shortcut (.+) for (.+)$/, '快捷键 $1：$2'],
+    [/^Remove shortcut (.+) for (.+)$/, '移除快捷键 $1：$2'],
+    [/^Add shortcut for (.+)$/, '为 $1 添加快捷键'],
+    [/^Available AI credits: (\d+)$/, '可用 AI 额度：$1'],
+    [/^Agent permissions preset selector, current: (.+)$/, '智能体权限预设选择器，当前：$1'],
+    [/^Show (\d+) breakdowns$/, '显示 $1 项明细'],
+    [/^Skills: ([\d,]+) tokens$/, '技能：$1 tokens'],
+    [/^Mcp Tools: ([\d,]+) tokens$/, 'MCP 工具：$1 tokens'],
+    [/^Select project, current: (.+)$/, '选择项目，当前：$1'],
+    [/^Hey (.+), what should we build today\?$/, '嘿，$1，今天想做点什么？'],
     [/^(\d+) tools? enabled$/, '已启用 $1 个工具'],
   ];
 
@@ -551,10 +646,19 @@
     .replace(/(\d+)\s*seconds?\b/gi, '$1 秒')
     .replace(/(\d+\s*(?:天|小时|分钟|秒))\s*,\s*/g, '$1 ');
 
+  const DICT_KEYS_BY_LEN = Object.keys(DICT).sort((a, b) => b.length - a.length);
+
   const lookup = (key) => {
     if (Object.prototype.hasOwnProperty.call(DICT, key)) return DICT[key];
     for (const [re, rep] of RULES) {
-      if (re.test(key)) return fixUnits(key.replace(re, rep));
+      if (!re.test(key)) continue;
+      let hit = fixUnits(key.replace(re, rep));
+      // 组合句里常含可翻译的固定命令名（如快捷键），再扫一遍字典
+      for (const k of DICT_KEYS_BY_LEN) {
+        if (k.length < 4 || hit.indexOf(k) < 0) continue;
+        hit = hit.split(k).join(DICT[k]);
+      }
+      return hit;
     }
     return null;
   };
@@ -618,9 +722,9 @@
   // 按钮上的固定文案（aria-label/title）单独处理：即使按钮位于对话行内也不放过，
   // 但对话标题/正文仍然受 SKIP_SEL 保护。
   function translateButtonAttrs() {
-    const els = document.querySelectorAll('button[aria-label],button[title],a[aria-label],a[title],[role="button"][aria-label]');
+    const els = document.querySelectorAll('[aria-label],[title],[placeholder]');
     for (const el of els) {
-      if (el.closest('code, pre')) continue;
+      if (el.closest('code, pre') || el.closest('[data-testid*="model-selector"]')) continue;
       translateAttrs(el);
     }
   }
@@ -914,9 +1018,27 @@
     root = build();
     const inElectron = !!(window.electronNative || navigator.userAgent.includes('Electron'));
     root.style.position = 'fixed';
-    root.style.top = '5px';
-    root.style.right = inElectron ? '184px' : '12px';
+    root.style.top = '7px';
+    root.style.right = inElectron ? '320px' : '12px';
     document.body.appendChild(root);
+
+    // 跟随标题栏右侧工具栏定位：窗口缩放 / 工具栏变化时电池一起移动，
+    // 不再固定在距窗口右边某个像素上。
+    const place = () => {
+      if (!root || !root.isConnected) return;
+      const toolbar = document.querySelector('[data-testid="pane-titlebar-toolbar"]');
+      if (toolbar) {
+        const r = toolbar.getBoundingClientRect();
+        if (r.width > 0) {
+          root.style.right = Math.max(20, window.innerWidth - r.left + 120) + 'px';
+          return;
+        }
+      }
+      root.style.right = inElectron ? '320px' : '12px';
+    };
+    place();
+    window.addEventListener('resize', place, { passive: true });
+    setInterval(place, 2000);
     root.addEventListener('click', (e) => {
       if (e.target.closest('.agyq-tip')) return;
       root.classList.add('is-flash');
