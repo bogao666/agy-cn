@@ -2,7 +2,7 @@
 
 [![Version](https://img.shields.io/badge/version-v1.8.5-4A9EFF)](../../releases)
 [![Platform](https://img.shields.io/badge/platform-Windows-blue)](#安装)
-[![Antigravity](https://img.shields.io/badge/Antigravity-v2.39.0-A98BFF)](https://antigravity.google)
+[![Antigravity](https://img.shields.io/badge/Antigravity-v2.40.0-A98BFF)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 给 **Google Antigravity 桌面版** 做界面增强。一个仓库，三个可独立使用、彼此共生的组件：
@@ -100,7 +100,7 @@ restore.bat   # 或 python install.py --restore
 
 ## 兼容性
 
-- 适配 Windows 桌面版 Antigravity **v2.39.0**（2.37 / 2.36 / 2.35 / 2.33 也验证过）。
+- 适配 Windows 桌面版 Antigravity **v2.40.0**（2.39 / 2.37 / 2.36 / 2.35 也验证过）。
 - 应用自动更新或重装会覆盖 `app.asar`，补丁都会失效 —— 按上面的顺序重装即可。
 - 三个组件只改客户端 `app.asar`，不碰对话记录、工作区和 Google 账号数据。
 
